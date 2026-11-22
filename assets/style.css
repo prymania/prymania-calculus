@@ -2020,6 +2020,21 @@ svg .pt-closed {
 .ink-on.ink-finger-on .ink-layer {
   touch-action: none;
 }
+/* โหมดปากกา: ตัวควบคุมของ widget (แถบเลื่อน ปุ่ม ช่องกรอก) อยู่เหนือชั้นหมึก จึงปรับค่าได้โดยไม่ต้องปิดปากกา
+   ยกเฉพาะตัวควบคุม: ตัวกราฟและที่ว่างรอบ ๆ ยังเขียนทับได้ · กระดานทด (900) ยังทับทั้งหมด */
+.ink-on .wctl > label,
+.ink-on .wctl > button,
+.ink-on .presets > button {
+  position: relative;
+  z-index: 41;
+}
+.ink-on .wctl input[type="text"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.ink-on.ink-pen-near .wctl input[type="range"] {
+  touch-action: none;
+}
 .ink-bar button[hidden] {
   display: none;
 }
