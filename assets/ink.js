@@ -423,6 +423,9 @@
     rd.readAsText(f);
   });
 
+  // Windows: ปุ่มข้างปากกา / แตะค้าง = คลิกขวา → ไม่ให้เมนูเด้งระหว่างโหมดปากกา
+  document.addEventListener("contextmenu", function (e) { if (st.on) e.preventDefault(); });
+
   lesson.load(); board.load();
   render(lesson);
   refreshBar();
