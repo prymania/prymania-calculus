@@ -2,6 +2,7 @@
 // • กด ✏️ เพื่อเปิดโหมดปากกา: Apple Pencil / เมาส์ = เขียน · นิ้ว = เลื่อน/ซูมหน้าตามปกติของ iPad
 // • ☝️ เขียนด้วยนิ้ว (มือถือ/แท็บเล็ตที่ไม่มีปากกา): นิ้วเดียว = เขียน · สองนิ้ว = เลื่อนหน้า
 //   มือถือเปิดให้เอง · iPad ปิดไว้ (ใช้ Pencil) · ถ้าเจอ Pencil ระหว่างโหมดนิ้วที่ระบบเปิดให้ จะปิดให้เอง · จำค่าที่ผู้ใช้กดเองไว้ใน localStorage "ink-finger"
+// • Windows + ปากกา (เช่น Yoga): ปากกาเข้าใกล้จอ = ปิดการเลื่อนชั่วคราว หัวปากกาจึงเขียนได้โดยไม่ต้องกดปุ่มข้าง
 // • 📒 กระดานทด: กระดาษเต็มจอทับบทเรียน (เส้นบรรทัด / ตาราง / ว่าง) มีหลายหน้า แยกตามบท
 // • หมึกบันทึกอัตโนมัติในเบราว์เซอร์เครื่องนั้น (localStorage คีย์ "ink:<ไฟล์>" และ "ink:board:<ไฟล์>")
 // • ⬇️ สำรองหมึกทุกหน้า (รวมกระดาน) เป็นไฟล์ .json · ⬆️ นำไฟล์สำรองกลับเข้ามา
@@ -422,6 +423,21 @@
     };
     rd.readAsText(f);
   });
+
+  // Windows: เบราว์เซอร์นับการลากหัวปากกาเป็นการเลื่อนหน้า (pointercancel) และอ่าน touch-action ตอนเริ่มแตะ
+  // จึงต้องใส่คลาสตั้งแต่ปากกาลอยเหนือจอ · ถอดเมื่อปากกาออกจากระยะหรือนิ้วแตะ นิ้วจะได้เลื่อน/ซูมตามเดิม
+  if (/Windows/.test(navigator.userAgent)) {
+    var penNear = function (on) { document.documentElement.classList.toggle("ink-pen-near", on); };
+    ["pointerover", "pointermove", "pointerdown"].forEach(function (t) {
+      document.addEventListener(t, function (e) {
+        if (e.pointerType === "pen") penNear(true);
+        else if (t === "pointerdown") penNear(false);
+      }, true);
+    });
+    document.addEventListener("pointerout", function (e) {
+      if (e.pointerType === "pen" && !e.relatedTarget) penNear(false);
+    }, true);
+  }
 
   // Windows: ปุ่มข้างปากกา / แตะค้าง = คลิกขวา → ไม่ให้เมนูเด้งระหว่างโหมดปากกา
   document.addEventListener("contextmenu", function (e) { if (st.on) e.preventDefault(); });
