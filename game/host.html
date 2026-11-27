@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ทายชาวซอร์ก · จอห้อง</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+  :root { --bg:#F6F7FB; --card:#fff; --fg:#17202D; --mute:#6B7789; --line:#E3E8EF; --grape:#5B45C9; --mint:#14A08E; --coral:#E0533F; --mango:#E39B00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Anuphan, system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 28px; background:var(--card); border-bottom:1px solid var(--line); }
+  header b { font-size:22px; } header span { color:var(--mute); }
+  main { display:grid; grid-template-columns: minmax(340px, 1fr) minmax(380px, 1.15fr); gap:22px; padding:22px 28px; max-width:1500px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:22px; }
+  .stage { text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:520px; }
+  .zorg-svg { width:min(340px, 32vw); height:auto; }
+  .label { color:var(--mute); font-size:20px; margin-bottom:6px; }
+  .huge { font-size:64px; font-weight:700; line-height:1.1; }
+  .mute { color:var(--mute); }
+  h2 { margin:0 0 10px; font-size:22px; }
+  .ctl { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:18px; }
+  button { font:inherit; font-weight:700; font-size:19px; border:0; border-radius:14px; padding:13px 22px; cursor:pointer; background:var(--grape); color:#fff; }
+  button.alt { background:transparent; color:var(--mute); border:2px solid var(--line); font-size:15px; padding:9px 14px; }
+  button:disabled { opacity:.4; cursor:default; }
+  .qr { background:#fff; padding:14px; border-radius:16px; display:inline-block; }
+  .qr svg, .qr img { display:block; width:300px; height:300px; }
+  .url { font-family:"JetBrains Mono", monospace; font-size:17px; margin-top:10px; word-break:break-all; }
+  .bar { display:flex; height:46px; border-radius:12px; overflow:hidden; margin:12px 0 6px; background:var(--line); font-weight:700; color:#fff; }
+  .bar div { display:flex; align-items:center; justify-content:center; transition:width .4s; white-space:nowrap; overflow:hidden; }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; font-size:19px; margin-top:10px; }
+  .kv span:nth-child(odd) { color:var(--mute); }
+  .formula { font-family:"JetBrains Mono", monospace; font-size:20px; background:var(--bg); border-radius:12px; padding:10px 14px; margin-top:10px; }
+  canvas { width:100%; height:300px; display:block; }
+  ol.lb { margin:8px auto 0; padding:0; list-style:none; font-size:20px; line-height:1.8; display:grid; grid-template-columns:1fr 1fr; gap:0 28px; text-align:left; max-width:520px; counter-reset:lb; }
+  ol.lb li { counter-increment:lb; display:flex; gap:8px; }
+  ol.lb li::before { content:counter(lb) "."; color:var(--mute); min-width:1.8em; text-align:right; }
+  ol.lb li .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tag { display:inline-block; padding:4px 12px; border-radius:99px; font-weight:700; }
+  .t-yes { background:#DDF5EF; color:#0B6B5E; } .t-no { background:#FDE4DF; color:#A2321F; }
+  .lock { max-width:420px; margin:80px auto; text-align:center; }
+  .lock input { font:inherit; font-size:20px; padding:12px; width:100%; border-radius:12px; border:2px solid var(--line); text-align:center; margin:12px 0; }
+  .demo { background:#FFF4D6; color:#7A5300; padding:6px 12px; border-radius:10px; font-size:14px; }
+  .err { color:var(--coral); min-height:1.4em; }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header><b>👽 ทายชาวซอร์ก</b><span id="hinfo"></span></header>
+<div id="app"></div>
+<script src="qrcode.js"></script>
+<script src="config.js"></script>
+<script src="zorg-common.js"></script>
+<script>
+(function () {
+  "use strict";
+  var cfg = window.ZORG_CONFIG || {}, room = ZORG.qs("room") || cfg.ROOM || "calc";
+  var api = ZORG.api(cfg), app = document.getElementById("app"), hinfo = document.getElementById("hinfo");
+  var key = sessionStorage.getItem("zorg-host:" + room) || "", st = null, tally = [], lb = null, sending = false;
+  var truth = function (ph, i) { return ZORG.item(ph, i)[0] >= 3 ? 1 : 0; };   // กฎลับ: ตา ≥ 3 ดวง (ตรงกับเฉลยในฐานข้อมูล)
+  var playUrl = new URL("play.html", location.href); playUrl.search = "";
+  if (room !== (cfg.ROOM || "calc")) playUrl.searchParams.set("room", room);
+  if (api.demo) playUrl.searchParams.set("demo", "1");
+
+  function lockView(msg) {
+    app.innerHTML = '<div class="card lock"><h2>สำหรับอาจารย์</h2><p class="mute">ใส่รหัสอาจารย์ที่ตั้งไว้ใน Supabase</p>' +
+      '<input id="k" type="password" autocomplete="off"><div class="err" id="e">' + (msg || "") + '</div><button id="b">เข้าสู่หน้าควบคุม</button></div>';
+    var inp = document.getElementById("k"), b = document.getElementById("b");
+    function go() {
+      b.disabled = true;
+      api.hostCheck(room, inp.value).then(function (okk) {
+        if (!okk) { b.disabled = false; document.getElementById("e").textContent = "รหัสไม่ถูกต้อง"; return; }
+        key = inp.value; sessionStorage.setItem("zorg-host:" + room, key); start();
+      }).catch(function (e) { b.disabled = false; document.getElementById("e").textContent = "เชื่อมต่อไม่ได้: " + e.message; });
+    }
+    b.onclick = go; inp.onkeydown = function (e) { if (e.key === "Enter") go(); }; inp.focus();
+  }
+
+  // ---------- การคำนวณ loss ----------
+  function rowOf(ph, i) { return tally.filter(function (t) { return t.phase === ph && t.item === i; })[0] || { yes: 0, n: 0 }; }
+  function lossOf(ph, i) {
+    var r = rowOf(ph, i); if (!r.n) return null;
+    var p = r.yes / r.n, y = truth(ph, i);
+    return { p: p, y: y, loss: (p - y) * (p - y), n: r.n, yes: r.yes };
+  }
+  function shownItems() {           // รูปที่แสดง loss บนจอได้แล้ว (เฉลยแล้ว)
+    var out = [];
+    if (!st) return out;
+    var nT = st.phase === "train" ? st.idx + (st.revealed ? 1 : 0) : (st.phase === "lobby" ? 0 : st.n_train);
+    for (var i = 0; i < nT; i++) out.push(["train", i]);
+    if (st.phase === "done") for (var j = 0; j < st.n_test; j++) out.push(["test", j]);
+    return out;
+  }
+  function mean(arr) { var a = arr.filter(function (v) { return v !== null; }); return a.length ? a.reduce(function (s, v) { return s + v; }, 0) / a.length : null; }
+  function f3(v) { return v === null ? "–" : v.toFixed(3); }
+
+  // ---------- กราฟ loss ----------
+  function drawChart(cv) {
+    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, c = cv.getContext("2d");
+    cv.width = W * dpr; cv.height = H * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    var N = st.n_train + st.n_test, L = 46, R = 14, T = 14, B = 34;
+    var items = shownItems(), top = 0.3;    // แกน y ขยายเองถ้ามีรูปที่ loss สูง (สูงสุด 1 = ทั้งห้องตอบผิดหมด)
+    items.forEach(function (it) { var l = lossOf(it[0], it[1]); if (l) top = Math.max(top, Math.ceil(l.loss * 10) / 10); });
+    var X = function (k) { return L + (k + 0.5) * (W - L - R) / N; }, Y = function (v) { return T + (1 - v / top) * (H - T - B); };
+    c.font = "13px JetBrains Mono, monospace"; c.fillStyle = "#8492A6"; c.strokeStyle = "#EDF0F4"; c.lineWidth = 1;
+    for (var gv = [], v0 = 0; v0 <= top + 1e-9; v0 += (top > 0.6 ? 0.2 : 0.1)) gv.push(Math.round(v0 * 10) / 10);
+    gv.forEach(function (v) { c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(W - R, Y(v)); c.stroke(); c.textAlign = "right"; c.fillText(v.toFixed(1), L - 6, Y(v) + 4); });
+    for (var k = 0; k < N; k++) { c.textAlign = "center"; c.fillText(k < st.n_train ? String(k + 1) : "T" + (k - st.n_train + 1), X(k), H - 12); }
+    var sx = (X(st.n_train - 1) + X(st.n_train)) / 2;
+    c.setLineDash([5, 5]); c.strokeStyle = "#C9D1DC"; c.beginPath(); c.moveTo(sx, T); c.lineTo(sx, H - B); c.stroke(); c.setLineDash([]);
+    c.fillStyle = "#8492A6"; c.textAlign = "left"; c.fillText("ฝึก", L + 4, T + 12); c.fillText("สอบ", sx + 6, T + 12);
+    [["train", "#5B45C9"], ["test", "#E0533F"]].forEach(function (g) {
+      var pts = items.filter(function (it) { return it[0] === g[0]; }).map(function (it) {
+        var l = lossOf(it[0], it[1]); return l ? [X(it[0] === "train" ? it[1] : st.n_train + it[1]), Y(l.loss)] : null;
+      }).filter(Boolean);
+      c.strokeStyle = g[1]; c.lineWidth = 3; c.beginPath();
+      pts.forEach(function (p, i) { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.stroke();
+      pts.forEach(function (p) { c.beginPath(); c.arc(p[0], p[1], 6, 0, 7); c.fillStyle = g[1]; c.fill(); });
+    });
+  }
+
+  // ---------- หน้าจอ ----------
+  function render() {
+    if (!st) { app.innerHTML = '<div class="card lock"><h2>ไม่พบห้อง “' + ZORG.esc(room) + '”</h2><p class="mute">ตรวจชื่อห้องใน config.js และใน Supabase</p></div>'; return; }
+    hinfo.innerHTML = (api.demo ? '<span class="demo">โหมดซ้อม</span> ' : "") + "ห้อง <b>" + ZORG.esc(room) + "</b> · ผู้เล่น <b>" + st.players + "</b> คน";
+    var ph = st.phase, left = "", right = "", ctl = [];
+    if (ph === "lobby") {
+      left = '<div class="label">สแกนเพื่อเข้าเล่น</div><div class="qr" id="qr"></div><div class="url">' + ZORG.esc(playUrl.href) + '</div>';
+      right = '<h2>ห้องรอ</h2><div class="huge">' + st.players + '</div><p class="mute">คนเข้าห้องแล้ว</p>' +
+        '<p style="font-size:19px;line-height:1.7">กติกา: ดูรูปทีละรูป แล้วกดบนมือถือว่า “ใช่ชาวซอร์ก” หรือ “ไม่ใช่”<br>10 รูปแรกเป็น <b>ช่วงฝึก</b> มีเฉลยทุกรูป<br>จากนั้นเป็น <b>ช่วงสอบ</b> 6 รูปใหม่ เฉลยตอนจบ</p>';
+      ctl.push(["▶ เริ่มช่วงฝึก", function () { set({ phase: "train", idx: 0, is_open: true, revealed: false }); }]);
+    } else if (ph === "train" || ph === "test") {
+      var n = ph === "train" ? st.n_train : st.n_test, r = rowOf(ph, st.idx), l = lossOf(ph, st.idx);
+      left = '<div class="label">' + (ph === "train" ? "ช่วงฝึก · รูปที่ " : "ช่วงสอบ (รูปใหม่) · รูปที่ ") + (st.idx + 1) + "/" + n + "</div>" + ZORG.svg(ZORG.item(ph, st.idx));
+      if (ph === "train" && st.revealed) {
+        left += '<div style="margin-top:8px"><span class="tag ' + (truth(ph, st.idx) ? "t-yes" : "t-no") + '" style="font-size:24px">เฉลย: ' + (truth(ph, st.idx) ? "ใช่ชาวซอร์ก 👽" : "ไม่ใช่ 🙅") + "</span></div>";
+        var py = l ? Math.round(l.p * 100) : 0;
+        right = '<h2>ห้องเราตอบว่า</h2><div class="bar"><div style="width:' + py + '%;background:var(--mint)">' + (py >= 12 ? "ใช่ " + py + "%" : "") + '</div><div style="width:' + (100 - py) + '%;background:var(--coral)">' + (100 - py >= 12 ? "ไม่ใช่ " + (100 - py) + "%" : "") + "</div></div>" +
+          '<div class="formula">loss = (p − y)² = (' + (l ? l.p.toFixed(2) : "–") + " − " + truth(ph, st.idx) + ")² = <b>" + (l ? l.loss.toFixed(3) : "–") + "</b></div>" +
+          '<div class="kv"><span>คนตอบ</span><span>' + r.n + " คน</span><span>loss เฉลี่ยช่วงฝึก</span><span>" + f3(mean(shownItems().map(function (it) { var x = lossOf(it[0], it[1]); return x && x.loss; }))) + "</span></div>";
+        ctl.push(st.idx + 1 < n ? ["รูปถัดไป →", function () { set({ phase: "train", idx: st.idx + 1, is_open: true, revealed: false }); }]
+                                : ["▶ เริ่มช่วงสอบ", function () { set({ phase: "test", idx: 0, is_open: true, revealed: false }); }]);
+      } else {
+        right = '<h2>' + (st.is_open ? "กำลังรับคำตอบ…" : "ปิดรับคำตอบแล้ว") + '</h2><div class="huge">' + r.n + ' <span style="font-size:28px" class="mute">/ ' + st.players + "</span></div><p class=\"mute\">คนตอบแล้ว</p>" +
+          (ph === "test" ? '<p style="font-size:19px">ช่วงสอบจะไม่เฉลยทีละรูป<br>เหมือน test set ที่โมเดลไม่ได้เรียนรู้จากมัน</p>' : '<p style="font-size:19px">ยังไม่โชว์ว่าห้องตอบอะไร จะได้ไม่ตามกัน</p>');
+        if (ph === "train") ctl.push(["ปิดรับคำตอบ + เฉลย", function () { set({ phase: "train", idx: st.idx, is_open: false, revealed: true }); }]);
+        else ctl.push(st.idx + 1 < n ? ["รูปถัดไป →", function () { set({ phase: "test", idx: st.idx + 1, is_open: true, revealed: false }); }]
+                                     : ["🏁 จบเกม + สรุปผล", function () { set({ phase: "done", idx: 0, is_open: false, revealed: false }); }]);
+      }
+      if (st.idx > 0 || ph === "test") ctl.push(["← ย้อนรูป", back, "alt"]);
+    } else {
+      var tr = [], te = [];
+      for (var i = 0; i < st.n_train; i++) { var a = lossOf("train", i); tr.push(a && a.loss); }
+      for (var j = 0; j < st.n_test; j++) { var b = lossOf("test", j); te.push(b && b.loss); }
+      left = '<h2>กฎลับคือ…</h2><p style="font-size:26px;line-height:1.5">ชาวซอร์กมี <b>ตา 3 ดวงขึ้นไป</b><br><span class="mute" style="font-size:20px">สีและหนวดเป็นแค่ตัวหลอก</span></p>' +
+        '<div class="kv" style="font-size:22px"><span>loss เฉลี่ย ช่วงฝึก 5 รูปแรก</span><span><b>' + f3(mean(tr.slice(0, 5))) + '</b></span><span>loss เฉลี่ย ช่วงฝึก 5 รูปหลัง</span><span><b>' + f3(mean(tr.slice(5))) + '</b></span><span>loss เฉลี่ย ช่วงสอบ</span><span><b>' + f3(mean(te)) + "</b></span></div>" +
+        '<h2 style="margin-top:22px">🏆 10 อันดับแรก</h2><ol class="lb">' + (lb ? lb.map(function (x) { return '<li><span class="nm">' + ZORG.esc(x.nickname) + '</span><span class="mute">' + x.score + "/" + (st.n_train + st.n_test) + "</span></li>"; }).join("") : "<li class=\"mute\">กำลังโหลด…</li>") + "</ol>";
+      right = "";
+    }
+    if (api.demo && ph === "lobby") ctl.push(["+ บอท 30 ตัว (ซ้อม)", function () { api.addBots(30).then(refresh); }, "alt"]);
+    ctl.push(["รีเซ็ตเกม", function () { if (confirm("ลบผู้เล่นและคำตอบทั้งหมด แล้วเริ่มใหม่?")) api.reset(room, key).then(function () { lb = null; refresh(); }); }, "alt"]);
+
+    var chartCard = ph === "lobby" ? "" : '<div class="card" style="margin-top:' + (right ? "18px" : "0") + '"><h2>loss ของทั้งห้อง ต่อรูป</h2><canvas id="cv"></canvas><p class="mute" style="margin:6px 0 0">p = สัดส่วนคนตอบ “ใช่”, y = เฉลย (1 หรือ 0) · ยิ่งต่ำ ยิ่งตอบถูกพร้อมกันทั้งห้อง</p></div>';
+    app.innerHTML = '<main><div class="card stage">' + left + '<div class="ctl" id="ctl"></div></div><div>' + (right ? '<div class="card">' + right + "</div>" : "") + chartCard + "</div></main>";
+    var box = document.getElementById("ctl");
+    ctl.forEach(function (c0) { var bt = document.createElement("button"); bt.textContent = c0[0]; if (c0[2]) bt.className = c0[2]; bt.disabled = sending; bt.onclick = c0[1]; box.appendChild(bt); });
+    if (ph === "lobby" && window.qrcode) { var q = qrcode(0, "M"); q.addData(playUrl.href); q.make(); document.getElementById("qr").innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
+    var cv = document.getElementById("cv"); if (cv) drawChart(cv);
+  }
+
+  function back() {
+    if (st.phase === "test" && st.idx === 0) set({ phase: "train", idx: st.n_train - 1, is_open: false, revealed: true });
+    else set({ phase: st.phase, idx: st.idx - 1, is_open: st.phase === "test", revealed: st.phase === "train" });
+  }
+  function set(s) {
+    if (sending) return; sending = true;
+    api.hostSet(room, key, s).then(function (ns) { sending = false; st = ns; refresh(); })
+      .catch(function (e) { sending = false; alert("ส่งคำสั่งไม่สำเร็จ: " + e.message); });
+  }
+  var lastSig = "";
+  function refresh() {
+    var p = api.demo && api.botsVote ? api.botsVote() : Promise.resolve();
+    return p.then(function () { return Promise.all([api.state(room), api.tally(room, key)]); }).then(function (r) {
+      st = r[0]; tally = r[1] || [];
+      if (st && st.phase === "done" && !lb) return api.leaderboard(room, key, 10).then(function (x) { lb = x; });
+      if (st && st.phase !== "done") lb = null;
+    }).then(function () {
+      var sig = JSON.stringify([st, tally, lb]);
+      if (sig !== lastSig) { lastSig = sig; render(); }
+    }).catch(function (e) { if (/รหัสอาจารย์/.test(e.message)) { sessionStorage.removeItem("zorg-host:" + room); lockView("รหัสไม่ถูกต้อง"); } });
+  }
+  function start() { refresh(); setInterval(refresh, 1000); window.addEventListener("resize", function () { lastSig = ""; refresh(); }); }
+  document.addEventListener("keydown", function (e) {         // กด Space หรือ → = ปุ่มหลัก
+    if ((e.key === " " || e.key === "ArrowRight") && document.activeElement.tagName !== "INPUT") {
+      var b = document.querySelector("#ctl button:not(.alt)"); if (b && !b.disabled) { e.preventDefault(); b.click(); }
+    }
+  });
+  if (api.demo) start();
+  else if (key) api.hostCheck(room, key).then(function (okk) { if (okk) start(); else lockView(); }).catch(function (e) { lockView("เชื่อมต่อไม่ได้: " + e.message); });
+  else lockView();
+})();
+</script>
+</body>
+</html>

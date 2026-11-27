@@ -3048,3 +3048,15 @@ table.tbl td.gc-n { font-family: var(--f-mono); text-align: right; white-space: 
   html.dark .fb-foot button:hover { background: var(--btn-hover); }
   html.dark .faq-item[open] { border-color: #3d5274; }
 }
+
+/* ===== widget zorg (เกมทายชาวซอร์ก หัวข้อ 6.7) ===== */
+.zorg-stage { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 4px; }
+.zorg-card { width: min(240px, 70vw); border: 3px solid var(--line, #E3E8EF); border-radius: 18px; padding: 10px 10px 6px; text-align: center; background: var(--surface, #fff); transition: border-color .2s; }
+.zorg-card.ok { border-color: var(--mint, #14A08E); }
+.zorg-card.bad { border-color: var(--coral, #E0533F); }
+.zorg-svg { width: 100%; height: auto; display: block; }
+.zorg-cap { font-size: .85em; opacity: .75; margin-top: 4px; }
+.zorg-mem { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.zorg-mini { width: 46px; border-radius: 10px; border: 2px dashed var(--line, #C9D1DC); padding: 2px; }
+.zorg-mini.yes { border: 2px solid var(--mint, #14A08E); }
+.zorg-mini .zorg-svg { width: 100%; }

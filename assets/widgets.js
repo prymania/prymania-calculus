@@ -677,8 +677,142 @@
     });
   }
 
+
+  // ---------- 9) เกมทายชาวซอร์ก: เรียนจากตัวอย่าง (training) แล้วสอบด้วยรูปใหม่ (test) ----------
+  //  กฎลับ: ชาวซอร์ก = มีตา 3 ดวงขึ้นไป  (สี และหนวด เป็นตัวหลอก)
+  function zorg(box) {
+    var COL = { g: ["#7BD389", "#3E9E57"], p: ["#B9A3FF", "#6E55D6"], o: ["#FFBE7A", "#D9822B"] };
+    // [ตา, สี, หนวด, ใช่ชาวซอร์กไหม]  — ชุดฝึกจงใจให้ 3 ตัวแรกที่ใช่เป็นสีเขียว เพื่อหลอกให้เดาว่า "เขียว = ซอร์ก"
+    var TRAIN = [[3, "g", 2, 1], [1, "o", 0, 0], [4, "g", 2, 1], [2, "p", 1, 0], [3, "g", 1, 1],
+                 [2, "o", 0, 0], [5, "p", 2, 1], [1, "g", 0, 0], [3, "o", 1, 1], [2, "g", 2, 0]];
+    var TEST = [[4, "o", 0, 1], [1, "g", 2, 0], [3, "p", 0, 1], [2, "g", 1, 0], [5, "o", 1, 1], [2, "p", 2, 0]];
+    var u = shell(box, box.dataset.title || "ตัวไหนเป็นชาวซอร์ก? เรียนจากตัวอย่าง แล้วสอบด้วยรูปที่ไม่เคยเห็น", "กิจกรรม");
+    u.cv.remove();
+    var stage = el("div", { "class": "zorg-stage" });
+    u.body.insertBefore(stage, u.ctl);
+    var bYes = button(u.ctl, "👽 ใช่ชาวซอร์ก"), bNo = button(u.ctl, "🙅 ไม่ใช่"),
+        bNext = button(u.ctl, "รูปถัดไป →"), b0 = button(u.ctl, "เริ่มใหม่", "alt");
+    var phase, i, score, shown, mem;
+
+    function svg(c) {
+      var e = c[0], col = COL[c[1]], ant = c[2], s = '<svg viewBox="0 0 120 120" class="zorg-svg" aria-hidden="true">';
+      if (ant >= 1) s += '<path d="M48 34 Q40 14 32 10" stroke="' + col[1] + '" stroke-width="3" fill="none"/><circle cx="32" cy="10" r="5" fill="' + col[1] + '"/>';
+      if (ant >= 2) s += '<path d="M72 34 Q80 14 88 10" stroke="' + col[1] + '" stroke-width="3" fill="none"/><circle cx="88" cy="10" r="5" fill="' + col[1] + '"/>';
+      s += '<ellipse cx="60" cy="72" rx="40" ry="42" fill="' + col[0] + '" stroke="' + col[1] + '" stroke-width="3"/>';
+      var gap = e > 1 ? Math.min(17, 64 / (e - 1)) : 0, r = e >= 4 ? 7 : 9;
+      for (var k = 0; k < e; k++) {
+        var x = 60 + (k - (e - 1) / 2) * gap, y = 60 - (e >= 3 && (k === 0 || k === e - 1) ? -4 : 0);
+        s += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#fff" stroke="' + col[1] + '" stroke-width="2"/>' +
+             '<circle cx="' + (x + 1.5) + '" cy="' + (y + 1.5) + '" r="' + (r * 0.45) + '" fill="#17202D"/>';
+      }
+      s += '<path d="M44 88 Q60 100 76 88" stroke="' + col[1] + '" stroke-width="3" fill="none" stroke-linecap="round"/>';
+      return s + "</svg>";
+    }
+    function cur() { return (phase === "train" ? TRAIN : TEST)[i]; }
+    function render(msg) {
+      var list = phase === "train" ? TRAIN : TEST, label = phase === "train" ? "ช่วงฝึก (training)" : "ช่วงสอบ (test) · รูปใหม่ทั้งหมด";
+      if (phase === "done") {
+        stage.innerHTML = '<div class="zorg-mem">' + mem.join("") + "</div>";
+        u.out.innerHTML = '<span class="hot">สอบได้ ' + score.test + " / " + TEST.length + "</span>" +
+          "<span>ช่วงฝึกตอบถูก " + score.train + " / " + TRAIN.length + "</span>" +
+          '<span class="pos">กฎลับ: ชาวซอร์กมีตา 3 ดวงขึ้นไป (สีและหนวดไม่เกี่ยว)</span>' +
+          (score.test < TEST.length ? '<span class="neg">ถ้าคุณจำว่า “สีเขียว = ซอร์ก” จะตกข้อสอบ นี่คือ overfitting</span>' : "<span>ยอดเยี่ยม! คุณ “generalize” ได้ ไม่ได้แค่จำ</span>");
+        bYes.disabled = bNo.disabled = bNext.disabled = true; return;
+      }
+      stage.innerHTML = '<div class="zorg-card' + (shown ? (shown.ok ? " ok" : " bad") : "") + '">' + svg(cur()) +
+        '<div class="zorg-cap">' + label + " · รูปที่ " + (i + 1) + "/" + list.length + "</div></div>" +
+        (mem.length ? '<div class="zorg-mem">' + mem.join("") + "</div>" : "");
+      u.out.innerHTML = msg || "<span>ดูรูปแล้วทายว่าใช่ชาวซอร์กไหม</span>";
+      bYes.disabled = bNo.disabled = !!shown; bNext.disabled = !shown;
+    }
+    function answer(g) {
+      var c = cur(), ok = (g === c[3]);
+      shown = { ok: ok };
+      score[phase] += ok ? 1 : 0;
+      if (phase === "train") mem.push('<span class="zorg-mini' + (c[3] ? " yes" : "") + '" title="' + (c[3] ? "ใช่" : "ไม่ใช่") + '">' + svg(c) + "</span>");
+      var msg = ok ? '<span class="pos">ถูก ✓</span>' : '<span class="neg">ผิด ✗ — ตัวนี้' + (c[3] ? "เป็น" : "ไม่ใช่") + "ชาวซอร์ก</span>";
+      if (phase === "train") msg += "<span>loss สะสม (จำนวนข้อที่ผิด) = " + (i + 1 - score.train) + "</span><span>ผิดแล้วอย่าลืมปรับ “กฎในหัว”</span>";
+      render(msg);
+    }
+    function next() {
+      shown = null; i++;
+      if (phase === "train" && i >= TRAIN.length) { phase = "test"; i = 0; render('<span class="hot">จบช่วงฝึก! ต่อไปเป็นรูปที่ไม่เคยเห็น และจะไม่บอกเฉลยจนจบ</span>'); return; }
+      if (phase === "test" && i >= TEST.length) { phase = "done"; render(); return; }
+      render();
+    }
+    // ช่วงสอบ: ไม่บอกเฉลยทีละข้อ (เหมือนโมเดลจริงที่ไม่ได้เรียนจาก test set)
+    var answerTrain = answer;
+    answer = function (g) {
+      if (phase !== "test") return answerTrain(g);
+      var c = cur(); if (g === c[3]) score.test++;
+      shown = { ok: true }; next();
+    };
+    function reset() { phase = "train"; i = 0; score = { train: 0, test: 0 }; shown = null; mem = []; bYes.disabled = bNo.disabled = false; render(); }
+    bYes.addEventListener("click", function () { answer(1); });
+    bNo.addEventListener("click", function () { answer(0); });
+    bNext.addEventListener("click", next); b0.addEventListener("click", reset);
+    reset();
+  }
+
+  // ---------- 10) เทรนโมเดล ŷ = w·x ด้วย gradient descent: ซ้าย = ข้อมูล+เส้นทำนาย, ขวา = กราฟ loss L(w) ----------
+  //  data-pts="1,2;2,5;3,6"  data-lr="0.02"  data-w0="0"
+  function train(box) {
+    var d = box.dataset;
+    var pts = (d.pts || "1,2;2,5;3,6").split(";").map(function (p) { return p.split(",").map(Number); });
+    var Sxx = 0, Sxy = 0, Syy = 0;
+    pts.forEach(function (p) { Sxx += p[0] * p[0]; Sxy += p[0] * p[1]; Syy += p[1] * p[1]; });
+    var L = function (w) { return Sxx * w * w - 2 * Sxy * w + Syy; }, dL = function (w) { return 2 * Sxx * w - 2 * Sxy; };
+    var wBest = Sxy / Sxx, w0 = parseFloat(d.w0 || 0);
+    var u = shell(box, d.title || "เทรนโมเดล ŷ = w·x ให้ทายความสูงชาวซอร์กจากจำนวนตา");
+    var cv2 = el("canvas"); u.body.insertBefore(cv2, u.ctl);
+    var xmax = Math.max.apply(null, pts.map(function (p) { return p[0]; })) + 1,
+        ymax = Math.max.apply(null, pts.map(function (p) { return p[1]; })) * 1.35;
+    var PD = new Plot(u.cv, [0, xmax], [0, ymax]);
+    var wr = [-0.5, 4.5], PL = new Plot(cv2, wr, [-0.08 * L(wr[1]), L(wr[1]) * 1.05]);
+    var r = slider(u.ctl, "learning rate η", 0.005, 0.08, 0.005, d.lr || 0.02);
+    var b1 = button(u.ctl, "เทรน 1 รอบ"), b10 = button(u.ctl, "เทรน 10 รอบ"), b0 = button(u.ctl, "เริ่มใหม่", "alt");
+    var path;
+    function draw() {
+      var w = path[path.length - 1], wv = Math.max(Math.min(w, 1e6), -1e6);
+      PD.clear();
+      pts.forEach(function (p) { PD.line(p[0], p[1], p[0], wv * p[0], C.rose, 1.6, [4, 3]); });
+      PD.curve(function (x) { return wv * x; }, C.sky, 2.6);
+      pts.forEach(function (p) { PD.dot(p[0], p[1], C.mint, false, 6.5); });
+      PD.text("ŷ = " + fmt(w, 3) + "x", xmax * 0.06, ymax * 0.9, C.sky, "left");
+      PD.text("จำนวนตา x →", xmax * 0.98, ymax * 0.06, C.mute, "right");
+      PD.done();
+      PL.clear();
+      PL.curve(L, C.grape, 2.8);
+      for (var k = 1; k < path.length; k++) PL.line(path[k - 1], L(path[k - 1]), path[k], L(path[k]), C.coral, 1.6, [4, 3]);
+      path.forEach(function (p, k) { if (k < path.length - 1) PL.dot(p, L(p), C.coral, true, 3.5); });
+      PL.dot(w, L(w), C.coral, false, 8);
+      PL.text("L(w)", 0.35, L(wr[1]) * 0.92, C.grape, "left");
+      PL.text("w →", wr[1] - 0.1, L(wr[1]) * 0.04, C.mute, "right");
+      PL.done();
+      var off = w < wr[0] || w > wr[1] || !isFinite(w), m = dL(w);
+      u.out.innerHTML = "<span>รอบที่ " + (path.length - 1) + "</span><span>w = " + fmt(w, 4) + "</span>" +
+        '<span class="hot">loss L(w) = ' + fmt(L(w), 4) + "</span><span>L′(w) = " + fmt(m, 4) + "</span>" +
+        (off ? '<span class="neg">w กระเด็นออกนอกกราฟ — learning rate ใหญ่เกิน 1/' + fmt(Sxx, 0) + " ≈ " + fmt(1 / Sxx, 4) + "</span>"
+             : Math.abs(w - wBest) < 1e-3 ? '<span class="pos">เทรนเสร็จ! w ≈ ' + fmt(wBest, 4) + " (L′(w) ≈ 0)</span>" : "");
+    }
+    function step(k) {
+      for (var i = 0; i < k; i++) {
+        var w = path[path.length - 1], nw = w - parseFloat(r.value) * dL(w);
+        if (!isFinite(nw) || Math.abs(nw) > 1e6) break;
+        path.push(nw);
+      }
+      draw();
+    }
+    function reset() { path = [w0]; draw(); }
+    b1.addEventListener("click", function () { step(1); });
+    b10.addEventListener("click", function () { step(10); });
+    b0.addEventListener("click", reset); r.addEventListener("input", reset);
+    u.ctl.appendChild(el("span", { "class": "wnote" }, "จุดเขียว = ข้อมูลจริง · เส้นประแดง = ความผิดพลาด · กฎ: w ใหม่ = w − η·L′(w)"));
+    onResize(draw); reset();
+  }
+
   var W = { approach: approach, secant: secant, tangent: tangent, riemann: riemann, playground: playground,
-    bisection: bisection, gradient: gradient, jump: jump, stats: stats, feedback: feedback, faq: faq };
+    bisection: bisection, gradient: gradient, jump: jump, stats: stats, feedback: feedback, faq: faq, zorg: zorg, train: train };
   function init() {
     document.querySelectorAll(".widget[data-w]").forEach(function (box) {
       try { W[box.dataset.w](box); } catch (e) { box.innerHTML = '<div class="widget-body">⚠ widget error: ' + e.message + "</div>"; }

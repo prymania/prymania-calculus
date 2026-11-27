@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ทายชาวซอร์ก · ผู้เล่น</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&display=swap">
+<style>
+  :root { --bg:#F6F7FB; --card:#fff; --fg:#17202D; --mute:#6B7789; --line:#E3E8EF; --grape:#5B45C9; --mint:#14A08E; --coral:#E0533F; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151A21; --card:#1F2630; --fg:#E4E9F0; --mute:#98A3B3; --line:#2C3541; --grape:#A897FF; --mint:#2FCAB4; --coral:#FF7B67; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Anuphan, system-ui, sans-serif; background:var(--bg); color:var(--fg); min-height:100vh; display:flex; justify-content:center; }
+  main { width:100%; max-width:440px; padding:18px 16px 40px; }
+  .top { display:flex; justify-content:space-between; align-items:center; font-size:14px; color:var(--mute); margin-bottom:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:20px; text-align:center; }
+  h1 { font-size:22px; margin:4px 0 12px; }
+  p { margin:8px 0; line-height:1.6; }
+  .mute { color:var(--mute); font-size:15px; }
+  input { width:100%; font:inherit; font-size:20px; padding:14px; border-radius:14px; border:2px solid var(--line); background:var(--bg); color:var(--fg); text-align:center; }
+  button { font:inherit; font-weight:700; border:0; border-radius:16px; cursor:pointer; }
+  .go { width:100%; margin-top:12px; padding:14px; font-size:20px; background:var(--grape); color:#fff; }
+  .zorg-svg { width:min(200px, 55vw); height:auto; display:block; margin:0 auto 8px; }
+  .btns { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+  .yes, .no { padding:26px 8px; font-size:22px; color:#fff; }
+  .yes { background:var(--mint); } .no { background:var(--coral); }
+  .btns button:disabled { opacity:.35; }
+  .picked { outline:4px solid var(--fg); outline-offset:3px; opacity:1 !important; }
+  .badge { display:inline-block; padding:6px 14px; border-radius:99px; font-weight:700; font-size:18px; margin-top:10px; }
+  .ok { background:#DDF5EF; color:#0B6B5E; } .bad { background:#FDE4DF; color:#A2321F; } .wait { background:var(--bg); color:var(--mute); }
+  .big { font-size:46px; font-weight:700; margin:6px 0; }
+  .err { color:var(--coral); font-size:15px; min-height:1.4em; }
+  .demo { background:#FFF4D6; color:#7A5300; border-radius:10px; padding:6px 10px; font-size:13px; margin-bottom:10px; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+  <div id="demo" class="demo" hidden>โหมดซ้อม · ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น</div>
+  <div class="top"><span>👽 ทายชาวซอร์ก</span><span id="who"></span></div>
+  <div class="card" id="view"><p class="mute">กำลังโหลด…</p></div>
+</main>
+<script src="config.js"></script>
+<script src="zorg-common.js"></script>
+<script>
+(function () {
+  "use strict";
+  var cfg = window.ZORG_CONFIG || {}, room = ZORG.qs("room") || cfg.ROOM || "calc";
+  var api = ZORG.api(cfg), view = document.getElementById("view"), who = document.getElementById("who");
+  if (api.demo) document.getElementById("demo").hidden = false;
+  var LS = "zorg-player:" + room + (api.demo ? ":demo" : "");
+  var me = null, st = null, mine = null, sig = "", busy = false;
+  try { me = JSON.parse(localStorage.getItem(LS)); } catch (e) { me = null; }
+
+  function joinView(msg) {
+    view.innerHTML = '<h1>ลงทะเบียนผู้เล่น</h1><p class="mute">ใช้ชื่อเล่นก็ได้ (ไม่เกิน 20 ตัวอักษร)<br>ชื่อนี้อาจขึ้นบนจอถ้าติด 10 อันดับแรก</p>' +
+      '<input id="nick" maxlength="20" placeholder="ชื่อเล่น" autocomplete="off"><div class="err" id="err">' + (msg || "") + '</div>' +
+      '<button class="go" id="join">เข้าห้อง</button>';
+    var inp = document.getElementById("nick"), b = document.getElementById("join");
+    function go() {
+      var n = inp.value.trim();
+      if (!n) { document.getElementById("err").textContent = "ใส่ชื่อเล่นก่อนนะ"; return; }
+      b.disabled = true; b.textContent = "กำลังเข้าห้อง…";
+      api.join(room, n).then(function (r) {
+        me = { player_id: r.player_id, token: r.token, nick: n };
+        localStorage.setItem(LS, JSON.stringify(me)); sig = ""; tick();
+      }).catch(function (e) { joinView("เข้าห้องไม่ได้: " + e.message); });
+    }
+    b.onclick = go; inp.onkeydown = function (e) { if (e.key === "Enter") go(); }; inp.focus();
+  }
+
+  function render() {
+    who.textContent = me ? me.nick : "";
+    if (!st) { view.innerHTML = '<p class="mute">ไม่พบห้อง “' + ZORG.esc(room) + '”</p>'; return; }
+    if (!me) return joinView();
+    var ph = st.phase, s = mine || {};
+    if (ph === "lobby") {
+      view.innerHTML = '<h1>เข้าห้องแล้ว ✓</h1><p class="big">' + st.players + '</p><p class="mute">คนในห้องตอนนี้</p><p>รออาจารย์เริ่มเกม<br>ดูจอหน้าห้องได้เลย</p>';
+      return;
+    }
+    if (ph === "done") {
+      view.innerHTML = '<h1>จบเกมแล้ว 🎉</h1><p class="mute">คะแนนของคุณ</p><p class="big">' + (s.score || 0) + ' / ' + (st.n_train + st.n_test) + '</p>' +
+        (s.rank ? '<p>อันดับที่ <b>' + s.rank + '</b> จาก ' + st.players + ' คน</p>' : "") +
+        '<p class="mute">ดูกราฟ loss ของทั้งห้องบนจอหน้าห้อง</p>';
+      return;
+    }
+    var it = ZORG.item(ph, st.idx), n = ph === "train" ? st.n_train : st.n_test;
+    var label = ph === "train" ? "ช่วงฝึก · รูปที่ " + (st.idx + 1) + "/" + n : "ช่วงสอบ (รูปใหม่) · รูปที่ " + (st.idx + 1) + "/" + n;
+    var voted = s.my_answer === 0 || s.my_answer === 1;
+    var foot;
+    if (ph === "train" && st.revealed) {
+      foot = !voted ? '<span class="badge wait">ไม่ได้ตอบรูปนี้</span>'
+        : s.correct ? '<span class="badge ok">ถูก ✓</span>' : '<span class="badge bad">ผิด ✗ ลองปรับกฎในหัวดู</span>';
+      foot += '<p class="mute">เฉลย: ' + (st.answer ? "ใช่ชาวซอร์ก" : "ไม่ใช่ชาวซอร์ก") + ' · คะแนนสะสม ' + (s.score || 0) + '</p>';
+    } else if (voted) {
+      foot = '<span class="badge wait">ส่งแล้ว · ' + (ph === "test" ? "เฉลยตอนจบเกม" : "รอเฉลย") + '</span>';
+    } else if (!st.is_open) {
+      foot = '<span class="badge wait">ปิดรับคำตอบแล้ว</span>';
+    } else foot = '<p class="mute">ตอบได้ครั้งเดียว เปลี่ยนไม่ได้</p>';
+    view.innerHTML = '<p class="mute">' + label + '</p>' + ZORG.svg(it) +
+      '<div class="btns"><button class="yes" id="y">👽 ใช่</button><button class="no" id="n">🙅 ไม่ใช่</button></div><div style="margin-top:12px">' + foot + '</div>';
+    var y = document.getElementById("y"), no = document.getElementById("n"), can = st.is_open && !voted;
+    y.disabled = no.disabled = !can;
+    if (voted) (s.my_answer ? y : no).classList.add("picked");
+    function send(a) {
+      if (busy) return; busy = true; y.disabled = no.disabled = true;
+      (a ? y : no).classList.add("picked");
+      api.vote(room, me, ph, st.idx, a).then(function (r) {
+        busy = false;
+        if (r === "not_player") { localStorage.removeItem(LS); me = null; return joinView("ห้องถูกรีเซ็ต ลงทะเบียนใหม่อีกครั้ง"); }
+        mine = Object.assign({}, mine, { my_answer: r === "ok" ? a : null }); render();
+      }).catch(function () { busy = false; render(); });
+    }
+    y.onclick = function () { send(1); }; no.onclick = function () { send(0); };
+  }
+
+  function tick() {
+    api.state(room).then(function (s) {
+      st = s;
+      var k = s ? [s.phase, s.idx, s.is_open, s.revealed].join("|") : "none";
+      if (k === sig) { if (s && s.phase === "lobby" && me) render(); return; }
+      sig = k;
+      if (!me || !s) return render();
+      return api.me(room, me).then(function (m) {
+        if (!m || !m.ok) { localStorage.removeItem(LS); me = null; return render(); }
+        mine = m; render();
+      });
+    }).catch(function () { /* เน็ตสะดุด: รอบหน้าลองใหม่ */ });
+  }
+  tick();
+  // ดึงสถานะทุก ~2 วินาที (สุ่มเหลื่อมกันเล็กน้อย ไม่ให้ 200 เครื่องยิงพร้อมกัน)
+  setInterval(tick, api.demo ? 800 : 1700 + Math.random() * 600);
+})();
+</script>
+</body>
+</html>
