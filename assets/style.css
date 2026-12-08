@@ -727,6 +727,27 @@ table.tbl td.hot {
   flex: 1 1 240px;
 }
 
+/* ---------- ภาพเคลื่อนไหว (GIF) ---------- */
+img.anim,
+figure.anim img {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  margin: 10px auto 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+figure.anim {
+  margin: 16px auto 20px;
+  text-align: center;
+}
+figure.anim figcaption {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
 /* ---------- SVG plots ---------- */
 figure.svgplot {
   margin: 16px auto 20px;
