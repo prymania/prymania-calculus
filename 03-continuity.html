@@ -155,6 +155,12 @@ $$C(w) = \begin{cases} 40 &;\ 0 \lt w \le 2\\ 10w + k &;\ w \gt 2\end{cases} \qq
 <p>เหตุผล: เดินจากใต้แกน x ไปเหนือแกน x <b>โดยไม่ยกปากกา</b> ต้องข้ามแกน x สักที่แน่นอน</p></div>
 <p>จากทฤษฎีบทนี้ได้วิธีหาคำตอบที่ง่ายมาก เรียกว่า <span class="term">การแบ่งครึ่งช่วง (bisection)</span>:</p>
 <ol class="steps"><li>เริ่มจากช่วง $[a, b]$ ที่ $f(a)$ กับ $f(b)$ เครื่องหมายต่างกัน</li><li>หาจุดกึ่งกลาง $m = \frac{a+b}{2}$ แล้วดูเครื่องหมายของ $f(m)$</li><li>เก็บครึ่งที่ปลายสองข้างยังเครื่องหมายต่างกัน (คำตอบอยู่ในครึ่งนั้นแน่นอน) ทิ้งอีกครึ่ง</li><li>ทำซ้ำ — ช่วงแคบลงครึ่งหนึ่งทุกรอบ</li></ol>
+<div class="box tip"><div class="box-t">🎮 ลองเล่น: กดปุ่ม “แบ่งครึ่ง 1 ครั้ง” แล้วสังเกต</div>
+<div class="kv">
+<span>ดูอะไร</span><span>แถบสีฟ้า = ช่วงที่คำตอบต้องอยู่<br>จุดเขียว = $f$ บวก · จุดชมพู = $f$ ลบ · จุดเหลือง = จุดกึ่งกลาง</span>
+<span>ภารกิจ 1</span><span>กด 3 ครั้ง ช่วงเหลือกว้างเท่าไร? ทำไมจึงได้เลขนี้</span>
+<span>ภารกิจ 2</span><span>ต้องกดกี่ครั้ง ช่วงจึงกว้างน้อยกว่า 0.001? ตอนนั้นคำตอบของ $x^3 + x - 1 = 0$ ประมาณเท่าไร</span>
+<span>ภารกิจ 3</span><span>ทำไมปลายสองข้างของช่วงเป็นจุดสีต่างกันเสมอ? ถ้าวันหนึ่งสองข้างเป็นสีเดียวกัน จะเกิดอะไรขึ้น</span></div></div>
 <div class="widget" data-w="bisection" data-f="x^3 + x - 1" data-a="0" data-b="1" data-x="-0.3,1.3" data-y="-1.6,1.6" data-title="หาคำตอบของ x³ + x − 1 = 0 ด้วยการแบ่งครึ่ง"></div>
 <div class="ex" id="ex3.13"><div class="ex-head"><span class="ex-badge">ตัวอย่าง 3.13</span><span class="ex-title">แบ่งครึ่งด้วยมือ</span><span class="ex-level">⭐⭐ ปานกลาง</span></div><div class="ex-body">
 <p>กำหนด $f(x) = x^2 - 2$ (คำตอบของ $f(x) = 0$ คือ $\sqrt2$)</p>
@@ -228,7 +234,7 @@ k ที่ทำให้ kx+1 ต่อกับ x^2-1 ที่ x=2: [1]</pre
 </main>
 </div>
 <script defer src="assets/nav.js?v=26def782"></script>
-<script defer src="assets/widgets.js?v=371bd1fa"></script>
+<script defer src="assets/widgets.js?v=3674f809"></script>
 <script defer src="assets/ink.js?v=30db4666"></script>
 <script>window.goatcounter={path:function(p){return p.replace(/\/index\.html$/,"/")}}</script>
 <script data-goatcounter="https://prymania-calculus.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>

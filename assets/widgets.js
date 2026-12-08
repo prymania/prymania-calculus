@@ -446,7 +446,7 @@
       P.done();
       u.out.innerHTML = "<span>ครั้งที่ " + n + "</span><span>ช่วง [" + fmt(lo, 6) + ", " + fmt(hi, 6) + "]</span>" +
         '<span class="hot">กว้าง ' + fmt(hi - lo, 6) + "</span>" +
-        "<span>จุดกึ่งกลาง " + fmt(mid, 6) + " → f = " + fmt(fm, 5) + "</span>";
+        "<span>จุดกึ่งกลาง " + fmt(mid, 6) + " → f(" + fmt(mid, 6) + ") = " + fmt(fm, 5) + "</span>";
     }
     bStep.addEventListener("click", function () {
       var mid = (lo + hi) / 2;
