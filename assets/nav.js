@@ -155,55 +155,63 @@ window.__calcUnlock = (function () {
   };
 })();
 
-// ---------- ปุ่มดูเฉลย / ซ่อนเฉลย (ตัวอย่างในเนื้อหา — รหัสตัวอย่างของบท) ----------
+// ---------- ปุ่มดูเฉลย / ซ่อนเฉลย (ตัวอย่างในเนื้อหา = รหัส examples · การ์ดโบนัส = รหัส bonus ของบท) ----------
 (function () {
   var m = location.pathname.match(/(?:^|\/)(\d+)-[^\/]*$/);       // 02-limit.html → บท 2
   var CH = m ? parseInt(m[1], 10) : null;                           // หน้าที่ไม่ใช่บทเรียน: ไม่ล็อก
-  var KEY = "calcExamplesPw-" + CH;
-  var boxes = [].slice.call(document.querySelectorAll(".answer[data-enc]"));
-  function saved() { try { return sessionStorage.getItem(KEY); } catch (e) { return null; } }
-  function remember(pw) { try { sessionStorage.setItem(KEY, pw); } catch (e) {} }
-  function unlock(pw) { return window.__calcUnlock("examples", CH, pw, boxes); }
-  var forms = [];
+  var KINDS = {
+    examples: { label: "รหัสผ่านสำหรับดูเฉลยตัวอย่าง", show: "ดูเฉลย", hide: "ซ่อนเฉลย" },
+    bonus: { label: "รหัสผ่านสำหรับดูแนวคำตอบโบนัส", show: "ดูแนวคำตอบ", hide: "ซ่อนแนวคำตอบ" }
+  };
+  function kindOf(el) { return KINDS[el.getAttribute("data-kind")] ? el.getAttribute("data-kind") : "examples"; }
+  function key(kind) { return kind === "examples" ? "calcExamplesPw-" + CH : "calc-" + kind + "-pw-" + CH; }
+  function saved(kind) { try { return sessionStorage.getItem(key(kind)); } catch (e) { return null; } }
+  function remember(kind, pw) { try { sessionStorage.setItem(key(kind), pw); } catch (e) {} }
+  function unlock(kind, pw) {
+    var boxes = [].slice.call(document.querySelectorAll(".answer[data-enc]")).filter(function (el) { return kindOf(el) === kind; });
+    return window.__calcUnlock(kind, CH, pw, boxes);
+  }
+  var forms = { examples: [], bonus: [] };
 
-  function lockForm(btn, onOpen) {
+  function lockForm(kind, btn, onOpen) {
     var form = document.createElement("form");
     form.className = "review-lock ans-lock";
     form.hidden = true;
-    form.innerHTML = '<label>รหัสผ่านสำหรับดูเฉลยตัวอย่าง<input type="password" autocomplete="off" placeholder="รหัสผ่าน"></label>' +
+    form.innerHTML = '<label>' + KINDS[kind].label + '<input type="password" autocomplete="off" placeholder="รหัสผ่าน"></label>' +
       '<button type="submit">ตกลง</button><span class="review-msg"></span>';
     var input = form.querySelector("input"), msg = form.querySelector(".review-msg");
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var pw = input.value;
       msg.textContent = "กำลังตรวจ…";
-      unlock(pw).then(function (good) {
+      unlock(kind, pw).then(function (good) {
         if (!good) { msg.textContent = "รหัสผ่านไม่ถูกต้อง"; input.select(); return; }
-        remember(pw); input.value = ""; msg.textContent = "";
-        forms.forEach(function (f) { f.hidden = true; });   // ปลดล็อกทั้งบทแล้ว ซ่อนฟอร์มอื่นที่เปิดค้างไว้ด้วย
+        remember(kind, pw); input.value = ""; msg.textContent = "";
+        forms[kind].forEach(function (f) { f.hidden = true; });   // ปลดล็อกทั้งบทแล้ว ซ่อนฟอร์มอื่นที่เปิดค้างไว้ด้วย
         onOpen();
       }, function (err) { msg.textContent = err.message; });
     });
     btn.insertAdjacentElement("afterend", form);
-    forms.push(form);
+    forms[kind].push(form);
     return form;
   }
 
   document.querySelectorAll(".ans-btn").forEach(function (btn) {
     var ans = btn.nextElementSibling;
     if (!ans || !ans.classList.contains("answer")) return;
+    var kind = kindOf(ans);
     function set(open) {
       ans.classList.toggle("show", open);
       btn.classList.toggle("open", open);
-      btn.textContent = open ? "ซ่อนเฉลย" : "ดูเฉลย";
+      btn.textContent = open ? KINDS[kind].hide : KINDS[kind].show;
     }
     var form = null;
     btn.addEventListener("click", function () {
       if (ans.classList.contains("show")) { set(false); return; }
       if (!ans.hasAttribute("data-enc")) { set(true); return; }          // ถอดแล้ว หรือหน้าที่ไม่ล็อก
-      var pw = saved();
-      if (pw) { unlock(pw).then(function (good) { if (good) set(true); }); return; }
-      form = form || lockForm(btn, function () { set(true); });
+      var pw = saved(kind);
+      if (pw) { unlock(kind, pw).then(function (good) { if (good) set(true); }); return; }
+      form = form || lockForm(kind, btn, function () { set(true); });
       form.hidden = !form.hidden;
       form.querySelector(".review-msg").textContent = "";
       if (!form.hidden) form.querySelector("input").focus();
