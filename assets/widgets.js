@@ -823,16 +823,16 @@
     var bLow = button(u.ctl, "↑ น้อยไป"), bHigh = button(u.ctl, "↓ มากไป"), bOk = button(u.ctl, "✓ ถูก!"), bNew = button(u.ctl, "เริ่มเกมใหม่", "alt");
     var log = el("ol", { "class": "guess-log" }); u.body.appendChild(log);
     var lo, hi, hist, done, note;
-    function mid() { return Math.floor((lo + hi) / 2); }
+    function hint() { inp.value = ""; inp.placeholder = lo + "–" + hi; }
     function newGame() {
       lo = 1; hi = N; hist = []; done = false; log.innerHTML = "";
-      note = "ให้อาจารย์คิดเลขในใจ แล้วนิสิตทาย (ช่องเลขแนะนำเลขตรงกลางไว้ให้ จะแก้เป็นเลขอื่นก็ได้)";
-      inp.value = mid(); draw();
+      note = "ให้อาจารย์คิดเลขในใจ แล้วนิสิตพิมพ์เลขที่ทาย";
+      hint(); draw();
     }
     function answer(r) {
       if (done) return;
       var g = Math.round(parseFloat(inp.value));
-      if (!(g >= 1 && g <= N)) { note = "ใส่เลขจำนวนเต็ม 1–" + N + " ก่อนกด"; draw(); return; }
+      if (!(g >= 1 && g <= N)) { note = "พิมพ์เลขที่ทาย (" + lo + "–" + hi + ") ก่อนกด"; draw(); inp.focus(); return; }
       hist.push([g, r]);
       var li = el("li", {}, "ทายครั้งที่ <b>" + hist.length + "</b> เลข <b>" + g + "</b> → " +
         (r === "low" ? "น้อยไป ↑" : r === "high" ? "มากไป ↓" : "<b>ถูก!</b> 🎉"));
@@ -841,7 +841,7 @@
       if (r === "low") lo = Math.max(lo, g + 1); else if (r === "high") hi = Math.min(hi, g - 1); else { done = true; lo = hi = g; }
       if (done) note = "🎉 ทายถูกในครั้งที่ " + hist.length + " — อาจารย์คิดเลข " + g;
       else if (lo > hi) note = "ไม่มีเลขไหนเข้าเงื่อนไขแล้ว — ลองเช็กว่าตอบ มากไป/น้อยไป ถูกทุกครั้งไหม 😅";
-      else { note = "เลขที่ยังเป็นไปได้ " + lo + "–" + hi + " (เหลือ " + (hi - lo + 1) + " ตัว) · เลขในช่องเปลี่ยนเป็นตรงกลางให้แล้ว"; inp.value = mid(); }
+      else { note = "เลขที่ยังเป็นไปได้ " + lo + "–" + hi + " (เหลือ " + (hi - lo + 1) + " ตัว)"; hint(); inp.focus(); }
       draw();
     }
     function draw() {
