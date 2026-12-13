@@ -1607,6 +1607,25 @@ svg .pt-closed {
   background: var(--coralbg);
   color: var(--coral2);
 }
+.guess-log {
+  margin: 10px 0 0;
+  padding: 8px 12px 8px 14px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14.5px;
+  line-height: 1.9;
+}
+.guess-log:empty {
+  display: none;
+}
+.guess-log li.ok {
+  color: var(--mint, #14A08E);
+}
+.wctl button:disabled {
+  opacity: .45;
+  cursor: default;
+}
 .wnote {
   margin-top: 6px;
   color: var(--muted);
