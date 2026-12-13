@@ -811,8 +811,65 @@
     onResize(draw); reset();
   }
 
+
+  // ---------- ทายใจอาจารย์: ทายเลข 1–N (ฝึกแบ่งครึ่ง = binary search) · <div class="widget" data-w="guess" data-max="100"> ----------
+  function guess(box) {
+    var d = box.dataset, N = parseInt(d.max || "100", 10);
+    var u = shell(box, d.title || ("อาจารย์คิดเลข 1–" + N + " ไว้แล้ว ลองทายใจดู!"), "ทายใจอาจารย์");
+    u.cv.style.height = "96px";
+    var ctx = u.cv.getContext("2d");
+    var lab = el("label", {}, "เลขที่ทาย"), inp = el("input", { type: "number", min: 1, max: N, placeholder: "1–" + N });
+    lab.appendChild(inp); u.ctl.appendChild(lab);
+    var bGo = button(u.ctl, "ทาย"), bMid = button(u.ctl, "ทายตรงกลางให้", "alt"), bNew = button(u.ctl, "ให้อาจารย์คิดเลขใหม่", "alt");
+    var secret, lo, hi, hist, done, note;
+    function newGame() {
+      secret = 1 + Math.floor(Math.random() * N); lo = 1; hi = N; hist = []; done = false; inp.value = "";
+      note = "อาจารย์คิดเลขไว้แล้ว ทายมาได้เลย (อาจารย์จะบอกแค่ มากไป / น้อยไป / ถูก)"; draw();
+    }
+    function play(g) {
+      if (done) return;
+      g = Math.round(g);
+      if (!(g >= 1 && g <= N)) { note = "ใส่เลขจำนวนเต็ม 1–" + N; draw(); return; }
+      var r = g < secret ? "น้อยไป" : g > secret ? "มากไป" : "ถูก!";
+      hist.push([g, r]);
+      if (g < secret) lo = Math.max(lo, g + 1); else if (g > secret) hi = Math.min(hi, g - 1); else { done = true; lo = hi = g; }
+      note = done ? "🎉 ถูกแล้ว! อาจารย์คิดเลข " + g + " — ทายไป " + hist.length + " ครั้ง" : "ทาย " + g + " → " + r;
+      inp.value = ""; draw(); if (!done) inp.focus();
+    }
+    function draw() {
+      var dpr = window.devicePixelRatio || 1, w = u.cv.clientWidth, h = u.cv.clientHeight;
+      u.cv.width = w * dpr; u.cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h);
+      var L = 24, R = w - 24, Y = 52;
+      function X(v) { return L + (v - 0.5) / N * (R - L); }
+      ctx.fillStyle = C.grid; ctx.fillRect(L, Y - 9, R - L, 18);                       // ตัดทิ้งแล้ว
+      ctx.fillStyle = done ? C.mint : C.sky; ctx.globalAlpha = 0.35;
+      ctx.fillRect(X(lo - 0.5), Y - 9, X(hi + 0.5) - X(lo - 0.5), 18); ctx.globalAlpha = 1;  // ยังเป็นไปได้
+      ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = C.mute;
+      ctx.fillText("1", X(1), Y + 26); ctx.fillText(String(N), X(N), Y + 26);
+      hist.forEach(function (h, i) {
+        var x = X(h[0]), last = i === hist.length - 1;
+        ctx.strokeStyle = h[1] === "ถูก!" ? C.mint : C.coral; ctx.lineWidth = last ? 3 : 1.5;
+        ctx.beginPath(); ctx.moveTo(x, Y - 14); ctx.lineTo(x, Y + 14); ctx.stroke();
+        if (last) { ctx.fillStyle = C.ink; ctx.fillText(String(h[0]), x, Y - 20); }
+      });
+      if (!done) { ctx.fillStyle = C.sky; ctx.fillText(lo === hi ? String(lo) : lo + "–" + hi, (X(lo - 0.5) + X(hi + 0.5)) / 2, Y + 26); }
+      var trail = hist.map(function (h) { return h[0] + (h[1] === "มากไป" ? "↓" : h[1] === "น้อยไป" ? "↑" : "✓"); }).join("  ");
+      u.out.innerHTML = "<span" + (done ? ' class="pos"' : hist.length ? ' class="hot"' : "") + ">" + note + "</span>" +
+        "<span>ทายไปแล้ว " + hist.length + " ครั้ง</span>" +
+        (done ? "" : "<span>เลขที่ยังเป็นไปได้ " + lo + "–" + hi + " (เหลือ " + (hi - lo + 1) + " ตัว)</span>") +
+        (trail ? "<span>" + trail + "</span>" : "");
+    }
+    bGo.addEventListener("click", function () { play(parseFloat(inp.value)); });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); play(parseFloat(inp.value)); } });
+    bMid.addEventListener("click", function () { play(Math.floor((lo + hi) / 2)); });
+    bNew.addEventListener("click", newGame);
+    u.ctl.appendChild(el("span", { "class": "wnote" }, "แถบฟ้า = เลขที่ยังเป็นไปได้ · ↑ = อาจารย์บอกน้อยไป · ↓ = มากไป · ลองนับดูว่าถ้าทายตรงกลางทุกครั้ง ใช้มากสุดกี่ครั้ง"));
+    onResize(draw); newGame();
+  }
+
   var W = { approach: approach, secant: secant, tangent: tangent, riemann: riemann, playground: playground,
-    bisection: bisection, gradient: gradient, jump: jump, stats: stats, feedback: feedback, faq: faq, zorg: zorg, train: train };
+    bisection: bisection, gradient: gradient, jump: jump, stats: stats, feedback: feedback, faq: faq, zorg: zorg, train: train, guess: guess };
   function init() {
     document.querySelectorAll(".widget[data-w]").forEach(function (box) {
       try { W[box.dataset.w](box); } catch (e) { box.innerHTML = '<div class="widget-body">⚠ widget error: ' + e.message + "</div>"; }
