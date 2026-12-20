@@ -876,8 +876,134 @@
     onResize(draw); newGame();
   }
 
+  // ---------- 11) กฎลูกโซ่ = วิธีที่ AI เรียนรู้: โซ่ w →(×x)→ ŷ →(−y)→ e →(²)→ L + กราฟ L(w) กับเส้นสัมผัส ----------
+  //  <div class="widget" data-w="chainai" data-x="2" data-y="6" data-w0="1" data-lr="0.05"></div>
+  function chainai(box) {
+    var d = box.dataset, X = parseFloat(d.x || 2), Y = parseFloat(d.y || 6), w0 = parseFloat(d.w0 || 1), lr = parseFloat(d.lr || 0.05);
+    var DW = 0.01, wr = [-1, 5];
+    var Lf = function (w) { var e = w * X - Y; return e * e; };
+    var u = shell(box, d.title || "ขยับปุ่ม w แล้วดูผลส่งต่อไปตามโซ่ → loss");
+    u.cv.style.height = "230px";
+    var cv2 = el("canvas"); cv2.style.height = "250px"; cv2.style.marginTop = "10px"; u.body.insertBefore(cv2, u.ctl);
+    var Lmax = Math.max(Lf(wr[0]), Lf(wr[1])), PL = new Plot(cv2, wr, [-0.08 * Lmax, Lmax * 1.05]);
+    var r = slider(u.ctl, "ปุ่ม w", wr[0], wr[1], 0.01, w0);
+    var bF = button(u.ctl, "▶ ขยับ w ไป +0.01"), bB = button(u.ctl, "◀ ย้อนกลับหา dL/dw"),
+        bS = button(u.ctl, "เดิน 1 ก้าว"), b0 = button(u.ctl, "เริ่มใหม่", "alt");
+    u.ctl.appendChild(el("span", { "class": "wnote" },
+      "▶ = ส่งการขยับไปข้างหน้าทีละข้อ · ◀ = คูณอัตราย้อนจาก L กลับมาหา w (backpropagation) · เดิน 1 ก้าว: w ใหม่ = w − " + lr + "·dL/dw"));
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var w = w0, path = [w0], mode = null, prog = 3, raf = 0, ball = null;
+
+    function vals(w) {
+      var yh = w * X, e = yh - Y, L = e * e;
+      return { yh: yh, e: e, L: L, rate: [X, 1, 2 * e], g: 2 * e * X, dL: Lf(w + DW) - L };
+    }
+    function drawChain() {
+      var cv = u.cv, c = cv.getContext("2d"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+      cv.width = W * dpr; cv.height = H * dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+      var v = vals(w), small = W < 520, R = small ? 21 : Math.min(31, W / 17), pad = R + (small ? 6 : 14), cy = 104;
+      var xs = [0, 1, 2, 3].map(function (i) { return pad + i * (W - 2 * pad) / 3; });
+      var fs = small ? 11.5 : 13;
+      var names = ["w", "ŷ", "e", "L"], cap = ["ปุ่มที่ปรับได้", "ค่าที่ทาย", "ผิดไปเท่าไร", "loss"];
+      var nv = [w, v.yh, v.e, v.L], ops = ["× " + fmt(X, 3), "− " + fmt(Y, 3), "( )²"];
+      var rateTxt = ["×" + fmt(X, 3), "×1", (small ? "×" : "×2e = ×") + fmt(2 * v.e, 2)];
+      // ข้อไหนสว่าง: ▶ เดินจากซ้ายไปขวา · ◀ เดินจากขวาไปซ้าย
+      function nodeLit(k) { return mode === "fwd" ? prog >= k : mode === "bwd" ? prog >= 3 - k : false; }
+      function linkAct(i) { return mode === "fwd" ? prog > i && prog < i + 1 : mode === "bwd" ? prog > 2 - i && prog < 3 - i : false; }
+      function linkDone(i) { return mode === "fwd" ? prog >= i + 1 : mode === "bwd" ? prog >= 3 - i : false; }
+      var hi = mode === "bwd" ? C.coral : C.sky;
+      c.textAlign = "center"; c.textBaseline = "middle";
+      for (var i = 0; i < 3; i++) {
+        var a = xs[i] + R + 4, b = xs[i + 1] - R - 4, col = linkAct(i) || linkDone(i) ? hi : C.axis;
+        c.strokeStyle = col; c.fillStyle = col; c.lineWidth = linkAct(i) || linkDone(i) ? 3 : 1.8;
+        c.beginPath(); c.moveTo(a, cy); c.lineTo(b - 6, cy); c.stroke();
+        c.beginPath(); c.moveTo(b, cy); c.lineTo(b - 9, cy - 5); c.lineTo(b - 9, cy + 5); c.closePath(); c.fill();
+        c.font = "bold " + fs + "px JetBrains Mono, monospace"; c.fillStyle = C.ink; c.fillText(ops[i], (a + b) / 2, cy - 14);
+        c.font = "bold " + (fs - 0.5) + "px JetBrains Mono, monospace"; c.fillStyle = C.mango;
+        c.fillText(rateTxt[i], (a + b) / 2, cy + 16);
+        if (linkAct(i)) {                                         // จุดวิ่งตามโซ่
+          var f = mode === "fwd" ? prog - i : 1 - (prog - (2 - i)), px = a + (b - a) * f;
+          c.beginPath(); c.arc(px, cy, 7, 0, 7); c.fillStyle = hi; c.fill();
+        }
+      }
+      for (var k = 0; k < 4; k++) {
+        var lit = nodeLit(k);
+        c.beginPath(); c.arc(xs[k], cy, R, 0, 7); c.fillStyle = C.bg; c.fill();
+        c.lineWidth = lit ? 3.4 : 2; c.strokeStyle = lit ? hi : (k === 0 ? C.grape : k === 3 ? C.coral : C.mute); c.stroke();
+        c.font = "bold " + (fs + 4) + "px Anuphan, sans-serif"; c.fillStyle = k === 0 ? C.grape : k === 3 ? C.coral : C.ink;
+        c.fillText(names[k], xs[k], cy - R - 34);
+        c.font = (fs - 1) + "px Anuphan, sans-serif"; c.fillStyle = C.mute; c.fillText(cap[k], xs[k], cy - R - 15);
+        c.font = "bold " + fs + "px JetBrains Mono, monospace"; c.fillStyle = C.ink; c.fillText(fmt(nv[k], 2), xs[k], cy);
+      }
+      // แถวล่าง: ▶ ค่าที่เปลี่ยน (Δ) · ◀ อนุพันธ์ของ L เทียบแต่ละข้อ
+      var by = cy + R + 40;
+      if (mode) {
+        var top = mode === "fwd" ? ["Δw", "Δŷ", "Δe", "ΔL"] : ["dL/dw", "dL/dŷ", "dL/de", "dL/dL"];
+        var val = mode === "fwd" ? [DW, X * DW, X * DW, v.dL] : [v.g, 2 * v.e, 2 * v.e, 1];
+        for (k = 0; k < 4; k++) {
+          if (!nodeLit(k)) continue;
+          c.font = (fs - 0.5) + "px JetBrains Mono, monospace"; c.fillStyle = C.mute; c.fillText(top[k], xs[k], by);
+          c.font = "bold " + (fs + 1) + "px JetBrains Mono, monospace"; c.fillStyle = hi;
+          var sv = fmt(val[k], mode === "fwd" ? 4 : 2); if (val[k] > 0 && mode === "fwd") sv = "+" + sv;
+          c.fillText(sv, xs[k], by + 18);
+        }
+      } else {
+        c.font = fs + "px Anuphan, sans-serif"; c.fillStyle = C.mute;
+        c.fillText(small ? "เลขสีเหลือง = อัตราขยายของแต่ละข้อ" : "ตัวเลขสีเหลือง = อัตราขยายของโซ่แต่ละข้อ (อนุพันธ์ของข้อนั้น)", W / 2, by + 8);
+      }
+      c.textBaseline = "alphabetic";
+    }
+    function drawPlot() {
+      var v = vals(w), wb = ball === null ? w : ball, Lb = Lf(wb), m = 2 * (wb * X - Y) * X;
+      PL.clear();
+      PL.curve(Lf, C.grape, 2.8);
+      PL.curve(function (t) { return Lb + m * (t - wb); }, C.mint, 2, [6, 4], wb - 1.1, wb + 1.1);
+      for (var k = 1; k < path.length; k++) PL.dot(path[k - 1], Lf(path[k - 1]), C.coral, true, 3.5);
+      PL.dot(wb, Lb, C.coral, false, 8);
+      PL.text("L(w)", wr[0] + 0.5, Lmax * 0.93, C.grape, "left");
+      PL.text((cv2.clientWidth < 520 ? "ความชัน = " : "เส้นสัมผัส: ความชัน = dL/dw = ") + fmt(m, 2), wr[1] - 0.05, Lmax * 0.93, C.mint, "right");
+      PL.text("w →", wr[1] - 0.05, Lmax * 0.05, C.mute, "right");
+      PL.done();
+      var g = v.g, s = "<span>w = " + fmt(w, 3) + "</span><span>ŷ = " + fmt(X, 3) + "w = " + fmt(v.yh, 3) + "</span>" +
+        "<span>e = ŷ − " + fmt(Y, 3) + " = " + fmt(v.e, 3) + '</span><span class="hot">L = e² = ' + fmt(v.L, 4) + "</span>" +
+        "<span>dL/dw = 2e · 1 · " + fmt(X, 3) + " = " + fmt(g, 3) + "</span>";
+      if (mode === "fwd" && prog >= 3) s += "<span>ΔL ÷ Δw = " + fmt(v.dL / DW, 3) + " ≈ dL/dw</span>";
+      s += Math.abs(g) < 0.02 ? '<span class="pos">dL/dw ≈ 0 → อยู่ก้นหลุมแล้ว (loss ต่ำสุด) ไม่ต้องปรับอีก</span>'
+         : g < 0 ? '<span class="pos">dL/dw ติดลบ → เพิ่ม w แล้ว loss ลด</span>' : '<span class="neg">dL/dw เป็นบวก → ต้องลด w</span>';
+      u.out.innerHTML = s;
+    }
+    function draw() { drawChain(); drawPlot(); }
+    function run(m) {
+      cancelAnimationFrame(raf); mode = m; ball = null;
+      if (reduce) { prog = 3; draw(); return; }
+      var t0 = performance.now(); prog = 0;
+      (function tick(now) {
+        prog = Math.min(3, (now - t0) / 650); draw();
+        if (prog < 3) raf = requestAnimationFrame(tick);
+      })(t0);
+    }
+    function stepOnce() {
+      cancelAnimationFrame(raf);
+      var from = w, to = w - lr * vals(w).g;
+      to = Math.max(wr[0], Math.min(wr[1], to));
+      w = to; path.push(to); r.value = to; mode = null; prog = 3;
+      if (reduce) { ball = null; draw(); return; }
+      var t0 = performance.now();
+      (function tick(now) {
+        var f = Math.min(1, (now - t0) / 450); ball = from + (to - from) * (1 - Math.pow(1 - f, 3)); draw();
+        if (f < 1) raf = requestAnimationFrame(tick); else { ball = null; draw(); }
+      })(t0);
+    }
+    function reset() { cancelAnimationFrame(raf); w = w0; path = [w0]; r.value = w0; mode = null; prog = 3; ball = null; draw(); }
+    r.addEventListener("input", function () { w = parseFloat(r.value); path = [w]; ball = null; draw(); });
+    bF.addEventListener("click", function () { run("fwd"); });
+    bB.addEventListener("click", function () { run("bwd"); });
+    bS.addEventListener("click", stepOnce); b0.addEventListener("click", reset);
+    onResize(draw); reset();
+  }
+
   var W = { approach: approach, secant: secant, tangent: tangent, riemann: riemann, playground: playground,
-    bisection: bisection, gradient: gradient, jump: jump, stats: stats, feedback: feedback, faq: faq, zorg: zorg, train: train, guess: guess };
+    bisection: bisection, gradient: gradient, jump: jump, stats: stats, feedback: feedback, faq: faq, zorg: zorg, train: train, guess: guess, chainai: chainai };
   function init() {
     document.querySelectorAll(".widget[data-w]").forEach(function (box) {
       try { W[box.dataset.w](box); } catch (e) { box.innerHTML = '<div class="widget-body">⚠ widget error: ' + e.message + "</div>"; }
